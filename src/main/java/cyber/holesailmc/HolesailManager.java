@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -41,6 +42,12 @@ public class HolesailManager {
     }
 
     public CompletableFuture<Void> DownloadHolesail() {
+        if (!GetProcesses().isEmpty()) {
+            for (ProcessHandle processHandle : GetProcesses()) {
+                processHandle.destroy();
+            }
+        }
+
         try (HttpClient httpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(30)).build()) {
             InputStream releaseManifestInputStream = HolesailMC.class.getResourceAsStream("/assets/" + HolesailMC.MOD_ID + "/release-manifest.json");
 
@@ -84,7 +91,7 @@ public class HolesailManager {
 
                     while (zipInputStream.getNextEntry() != null) {
                         Files.createDirectories(GetBinaryDirectory());
-                        Files.copy(zipInputStream, GetBinaryFile());
+                        Files.copy(zipInputStream, GetBinaryFile(), StandardCopyOption.REPLACE_EXISTING);
                     }
 
                     if (!GetBinaryFile().toFile().canExecute()) GetBinaryFile().toFile().setExecutable(true);
