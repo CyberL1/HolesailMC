@@ -41,59 +41,59 @@ public class HolesailManager {
     }
 
     public CompletableFuture<Void> DownloadHolesail() {
-        final HttpClient httpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(30)).build();
+        try (HttpClient httpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(30)).build()) {
+            InputStream releaseManifestInputStream = HolesailMC.class.getResourceAsStream("/assets/" + HolesailMC.MOD_ID + "/release-manifest.json");
 
-        InputStream releaseManifestInputStream = HolesailMC.class.getResourceAsStream("/assets/" + HolesailMC.MOD_ID + "/release-manifest.json");
-
-        if (releaseManifestInputStream == null) {
-            throw new RuntimeException("releaseManifestInputStream == null");
-        }
-
-        InputStreamReader releaseManifestReader = new InputStreamReader(releaseManifestInputStream, StandardCharsets.UTF_8);
-        JsonObject releaseManifest = JsonParser.parseReader(releaseManifestReader).getAsJsonObject();
-
-        String targetAsset = String.format("%s-%s.zip", System.getProperty("os.name"), System.getProperty("os.arch")).toLowerCase().replace("amd", "x");
-        HolesailMC.LOGGER.info("Downloading {}", targetAsset);
-
-        HttpRequest assetDownloadRequest = HttpRequest.newBuilder().GET().uri(URI.create(String.format("https://github.com/holesail/holesail/releases/download/%s/%s", releaseManifest.get("tag").getAsString(), targetAsset))).header("User-Agent", "HolesailMC/1.0").build();
-
-        return httpClient.sendAsync(assetDownloadRequest, HttpResponse.BodyHandlers.ofFile(HolesailMC.modDirectory.resolve(targetAsset))).thenAcceptAsync(assetResponse -> {
-            try {
-                if (assetResponse.statusCode() != 200) {
-                    throw new RuntimeException("Status not 200: " + assetResponse.statusCode());
-                }
-
-                Path downloadedZip = assetResponse.body();
-
-                MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
-
-                byte[] bytes = Files.readAllBytes(downloadedZip);
-                byte[] digestedBytes = messageDigest.digest(bytes);
-
-                String zipChecksum = HexFormat.of().formatHex(digestedBytes);
-
-                HolesailMC.LOGGER.info("Verifying checksum: {}", zipChecksum);
-
-                String expectedChecksum = releaseManifest.get("checksums").getAsJsonObject().get(System.getProperty("os.name").toLowerCase()).getAsJsonObject().get(System.getProperty("os.arch").toLowerCase()).getAsString();
-
-                if (!Objects.equals(expectedChecksum, zipChecksum)) {
-                    Files.deleteIfExists(HolesailMC.modDirectory.resolve(targetAsset));
-                    throw new RuntimeException("Checksum mismatch: expected: " + expectedChecksum + ", got: " + zipChecksum);
-                }
-
-                ZipInputStream zipInputStream = new ZipInputStream(Files.newInputStream(downloadedZip));
-
-                while (zipInputStream.getNextEntry() != null) {
-                    Files.createDirectories(GetBinaryDirectory());
-                    Files.copy(zipInputStream, GetBinaryFile());
-                }
-
-                if (!GetBinaryFile().toFile().canExecute()) GetBinaryFile().toFile().setExecutable(true);
-                Files.deleteIfExists(HolesailMC.modDirectory.resolve(targetAsset));
-            } catch (NoSuchAlgorithmException | IOException e) {
-                throw new RuntimeException(e);
+            if (releaseManifestInputStream == null) {
+                throw new RuntimeException("releaseManifestInputStream == null");
             }
-        });
+
+            InputStreamReader releaseManifestReader = new InputStreamReader(releaseManifestInputStream, StandardCharsets.UTF_8);
+            JsonObject releaseManifest = JsonParser.parseReader(releaseManifestReader).getAsJsonObject();
+
+            String targetAsset = String.format("%s-%s.zip", System.getProperty("os.name"), System.getProperty("os.arch")).toLowerCase().replace("amd", "x");
+            HolesailMC.LOGGER.info("Downloading {}", targetAsset);
+
+            HttpRequest assetDownloadRequest = HttpRequest.newBuilder().GET().uri(URI.create(String.format("https://github.com/holesail/holesail/releases/download/%s/%s", releaseManifest.get("tag").getAsString(), targetAsset))).header("User-Agent", "HolesailMC/1.0").build();
+
+            return httpClient.sendAsync(assetDownloadRequest, HttpResponse.BodyHandlers.ofFile(HolesailMC.modDirectory.resolve(targetAsset))).thenAcceptAsync(assetResponse -> {
+                try {
+                    if (assetResponse.statusCode() != 200) {
+                        throw new RuntimeException("Status not 200: " + assetResponse.statusCode());
+                    }
+
+                    Path downloadedZip = assetResponse.body();
+
+                    MessageDigest messageDigest = MessageDigest.getInstance("SHA-256");
+
+                    byte[] bytes = Files.readAllBytes(downloadedZip);
+                    byte[] digestedBytes = messageDigest.digest(bytes);
+
+                    String zipChecksum = HexFormat.of().formatHex(digestedBytes);
+
+                    HolesailMC.LOGGER.info("Verifying checksum: {}", zipChecksum);
+
+                    String expectedChecksum = releaseManifest.get("checksums").getAsJsonObject().get(System.getProperty("os.name").toLowerCase()).getAsJsonObject().get(System.getProperty("os.arch").toLowerCase()).getAsString();
+
+                    if (!Objects.equals(expectedChecksum, zipChecksum)) {
+                        Files.deleteIfExists(HolesailMC.modDirectory.resolve(targetAsset));
+                        throw new RuntimeException("Checksum mismatch: expected: " + expectedChecksum + ", got: " + zipChecksum);
+                    }
+
+                    ZipInputStream zipInputStream = new ZipInputStream(Files.newInputStream(downloadedZip));
+
+                    while (zipInputStream.getNextEntry() != null) {
+                        Files.createDirectories(GetBinaryDirectory());
+                        Files.copy(zipInputStream, GetBinaryFile());
+                    }
+
+                    if (!GetBinaryFile().toFile().canExecute()) GetBinaryFile().toFile().setExecutable(true);
+                    Files.deleteIfExists(HolesailMC.modDirectory.resolve(targetAsset));
+                } catch (NoSuchAlgorithmException | IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        }
     }
 
     public List<ProcessHandle> GetProcesses() {
