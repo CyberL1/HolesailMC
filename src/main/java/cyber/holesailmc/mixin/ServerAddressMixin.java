@@ -66,6 +66,6 @@ public class ServerAddressMixin {
 
     @Unique
     private static boolean isHolesailAddress(String input) {
-        return input.startsWith("hs://");
+        return input.startsWith("hs://s000") || input.startsWith("hs://0000");
     }
 }
