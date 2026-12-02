@@ -20,6 +20,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
@@ -58,7 +59,7 @@ public class HolesailManager {
             InputStreamReader releaseManifestReader = new InputStreamReader(releaseManifestInputStream, StandardCharsets.UTF_8);
             JsonObject releaseManifest = JsonParser.parseReader(releaseManifestReader).getAsJsonObject();
 
-            String targetAsset = String.format("%s-%s.zip", System.getProperty("os.name"), System.getProperty("os.arch")).toLowerCase().replace("amd", "x");
+            String targetAsset = String.format("%s-%s.zip", getNormalizedOsName(), System.getProperty("os.arch")).toLowerCase().replace("amd", "x");
             HolesailMC.LOGGER.info("Downloading {}", targetAsset);
 
             HttpRequest assetDownloadRequest = HttpRequest.newBuilder().GET().uri(URI.create(String.format("https://github.com/holesail/holesail/releases/download/%s/%s", releaseManifest.get("tag").getAsString(), targetAsset))).header("User-Agent", "HolesailMC/1.0").build();
@@ -80,7 +81,7 @@ public class HolesailManager {
 
                     HolesailMC.LOGGER.info("Verifying checksum: {}", zipChecksum);
 
-                    String expectedChecksum = releaseManifest.get("checksums").getAsJsonObject().get(System.getProperty("os.name").toLowerCase()).getAsJsonObject().get(System.getProperty("os.arch").toLowerCase()).getAsString();
+                    String expectedChecksum = releaseManifest.get("checksums").getAsJsonObject().get(getNormalizedOsName()).getAsJsonObject().get(System.getProperty("os.arch").toLowerCase()).getAsString();
 
                     if (!Objects.equals(expectedChecksum, zipChecksum)) {
                         Files.deleteIfExists(HolesailMC.modDirectory.resolve(targetAsset));
@@ -134,5 +135,15 @@ public class HolesailManager {
 
     public String ExtractConnector(String commandLine) {
         return "hs://" + commandLine.split("hs://")[1].replace("--port", "").replace("]","").split(" ")[0];
+    }
+
+    private String getNormalizedOsName() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+
+        return switch (os) {
+            case String s when s.startsWith("win") -> "win32";
+            case String s when s.startsWith("mac") -> "darwin";
+            default -> os;
+        };
     }
 }
