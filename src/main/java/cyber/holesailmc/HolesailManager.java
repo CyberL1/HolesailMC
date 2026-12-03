@@ -18,16 +18,22 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Stream;
 import java.util.zip.ZipInputStream;
 
 public class HolesailManager {
     private static final HolesailManager instance = new HolesailManager();
+    private static final HashMap<String, Connection> connections = new HashMap<>();
+
+    public record Connection(
+            String key,
+            int port,
+            ProcessHandle handle
+    ) {}
 
     public static HolesailManager getInstance() {
         return instance;
@@ -43,9 +49,9 @@ public class HolesailManager {
     }
 
     public CompletableFuture<Void> DownloadHolesail() {
-        if (!GetProcesses().isEmpty()) {
-            for (ProcessHandle processHandle : GetProcesses()) {
-                processHandle.destroy();
+        if (!connections.isEmpty()) {
+            for (Connection connection : connections.values()) {
+                connection.handle.destroy();
             }
         }
 
@@ -104,37 +110,31 @@ public class HolesailManager {
         }
     }
 
-    public List<ProcessHandle> GetProcesses() {
-        Stream<ProcessHandle> processes = ProcessHandle.allProcesses().filter(process -> process.info().command().orElse("").equals(GetBinaryFile().toFile().getAbsolutePath()));
-        return processes.toList();
-    }
-
-    public ProcessHandle FindProcessFor(String key) {
-        List<ProcessHandle> allProcessList = GetProcesses();
-
-        List<ProcessHandle> processHandleList = allProcessList.stream().filter(process -> process.info().commandLine().orElse("").split(" ")[1].equals(key)).toList();
-        return !processHandleList.isEmpty() ? processHandleList.getFirst() : null;
+    public HashMap<String, Connection> GetConnections() {
+        return connections;
     }
 
     public Process StartProcessFor(String key) throws IOException {
         ProcessBuilder processBuilder;
+        int port;
+
         try (ServerSocket serverSocket = new ServerSocket(0)) {
-            processBuilder = new ProcessBuilder(GetBinaryFile().toFile().getAbsolutePath(), key, "--port", String.valueOf(serverSocket.getLocalPort())).directory(GetBinaryDirectory().toFile());
+            port = serverSocket.getLocalPort();
+            processBuilder = new ProcessBuilder(GetBinaryFile().toFile().getAbsolutePath(), key, "--port", String.valueOf(port)).directory(GetBinaryDirectory().toFile());
         }
 
         try {
-            return processBuilder.start();
+            Process process = processBuilder.start();
+            connections.put(key, new Connection(key, port, process.toHandle()));
+            return process;
         } catch (IOException e) {
             throw new RuntimeException("Failed to start Holesail process:", e);
         }
     }
 
-    public int ExtractPort(String commandLine) {
-        return Integer.parseInt(commandLine.split("--port")[1].trim().replace("]", ""));
-    }
-
-    public String ExtractConnector(String commandLine) {
-        return "hs://" + commandLine.split("hs://")[1].replace("--port", "").replace("]","").split(" ")[0];
+    public void StopConnection(Connection connection) {
+        connection.handle().destroy();
+        connections.remove(connection.key(), connection);
     }
 
     private String getNormalizedOsName() {

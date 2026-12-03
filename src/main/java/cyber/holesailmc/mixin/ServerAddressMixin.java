@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -36,9 +37,9 @@ public class ServerAddressMixin {
             return;
         }
 
-        ProcessHandle processHandle = holesailManager.FindProcessFor(input);
+        HolesailManager.Connection connection = holesailManager.GetConnections().get(input);
 
-        if (processHandle == null) {
+        if (connection == null) {
             Process process = holesailManager.StartProcessFor(input);
             CompletableFuture<Boolean> connected = new CompletableFuture<>();
 
@@ -58,10 +59,10 @@ public class ServerAddressMixin {
             });
 
             connected.get(15, TimeUnit.SECONDS);
-            processHandle = process.toHandle();
+            connection = holesailManager.GetConnections().get(input);
         }
 
-        cir.setReturnValue(new ServerAddress("127.0.0.1", holesailManager.ExtractPort(processHandle.info().commandLine().toString())));
+        cir.setReturnValue(new ServerAddress("127.0.0.1", Objects.requireNonNull(connection).port()));
     }
 
     @Unique

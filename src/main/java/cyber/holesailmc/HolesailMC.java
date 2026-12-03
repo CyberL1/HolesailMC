@@ -5,13 +5,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.server.IntegratedServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.HashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -40,25 +39,25 @@ public class HolesailMC implements ClientModInitializer {
         }
 
         holesailProcessCleaner.scheduleAtFixedRate(() -> {
-            List<ProcessHandle> processHandles = holesailManager.GetProcesses();
+            HashMap<String, HolesailManager.Connection> connections = holesailManager.GetConnections();
 
-            for (ProcessHandle processHandle : processHandles) {
+            for (HolesailManager.Connection connection : connections.values()) {
                 ServerData currentServer = Minecraft.getInstance().getCurrentServer();
-                boolean isPlayingOnConnector = currentServer != null && currentServer.ip.equals(holesailManager.ExtractConnector(processHandle.info().commandLine().toString()));
+                boolean isPlayingOnConnector = currentServer != null && currentServer.ip.equals(connection.key());
 
                 if (isPlayingOnConnector) {
                     continue;
                 }
 
-                processHandle.destroy();
+                holesailManager.StopConnection(connection);
             }
         }, 30, 30, TimeUnit.SECONDS);
 
         ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
             holesailProcessCleaner.shutdownNow();
 
-            for (ProcessHandle processHandle : holesailManager.GetProcesses()) {
-                processHandle.destroy();
+            for (HolesailManager.Connection connection : holesailManager.GetConnections().values()) {
+                holesailManager.StopConnection(connection);
             }
         });
     }
