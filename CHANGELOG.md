@@ -1,3 +1,8 @@
+# 1.1.2
+
+Fixed a bug where the binary couldn't be downloaded on arm devices  
+Fixed a bug where the binary's full command line couldn't be read on Windows systems
+
 # 1.1.1
 
 Fixed a bug where process cleaner would stop
