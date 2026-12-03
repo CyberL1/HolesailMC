@@ -59,7 +59,7 @@ public class HolesailManager {
             InputStreamReader releaseManifestReader = new InputStreamReader(releaseManifestInputStream, StandardCharsets.UTF_8);
             JsonObject releaseManifest = JsonParser.parseReader(releaseManifestReader).getAsJsonObject();
 
-            String targetAsset = String.format("%s-%s.zip", getNormalizedOsName(), System.getProperty("os.arch")).toLowerCase().replace("amd", "x");
+            String targetAsset = String.format("%s-%s.zip", getNormalizedOsName(), System.getProperty("os.arch")).toLowerCase().replace("amd", "x").replace("aarch", "arm");
             HolesailMC.LOGGER.info("Downloading {}", targetAsset);
 
             HttpRequest assetDownloadRequest = HttpRequest.newBuilder().GET().uri(URI.create(String.format("https://github.com/holesail/holesail/releases/download/%s/%s", releaseManifest.get("tag").getAsString(), targetAsset))).header("User-Agent", "HolesailMC/1.0").build();
