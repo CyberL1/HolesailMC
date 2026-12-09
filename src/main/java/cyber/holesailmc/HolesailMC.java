@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.server.IntegratedServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -45,7 +46,10 @@ public class HolesailMC implements ClientModInitializer {
                 ServerData currentServer = Minecraft.getInstance().getCurrentServer();
                 boolean isPlayingOnConnector = currentServer != null && currentServer.ip.equals(connection.key());
 
-                if (isPlayingOnConnector) {
+                IntegratedServer singleplayerServer = Minecraft.getInstance().getSingleplayerServer();
+                boolean isHostingConnector = singleplayerServer != null && singleplayerServer.isPublished();
+
+                if (isPlayingOnConnector || isHostingConnector) {
                     continue;
                 }
 

@@ -132,6 +132,18 @@ public class HolesailManager {
         }
     }
 
+    public Process StartProcessFor(int port) {
+        ProcessBuilder processBuilder = new ProcessBuilder(GetBinaryFile().toFile().getAbsolutePath(), "--live", String.valueOf(port)).directory(GetBinaryDirectory().toFile());
+
+        try {
+            Process process = processBuilder.start();
+            connections.put(String.valueOf(port), new Connection(String.valueOf(port), port, process.toHandle()));
+            return process;
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to start Holesail process:", e);
+        }
+    }
+
     public void StopConnection(Connection connection) {
         connection.handle().destroy();
         connections.remove(connection.key(), connection);

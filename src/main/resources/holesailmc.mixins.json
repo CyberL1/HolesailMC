@@ -4,7 +4,8 @@
   "compatibilityLevel": "${java}",
   "client": [
     "ServerAddressMixin",
-    "TitleScreenMixin"
+    "TitleScreenMixin",
+    "IntegratedServerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
