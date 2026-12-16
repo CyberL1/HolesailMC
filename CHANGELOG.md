@@ -1,3 +1,7 @@
+# 1.2.0
+
+LAN worlds are now automatically exposed through Holesail
+
 # 1.1.2
 
 Fixed a bug where the binary couldn't be downloaded on arm devices  
